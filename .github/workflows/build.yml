@@ -1,7 +1,7 @@
 name: Build GrapheneOS for tegu (Pixel 9a)
 
 permissions:
-  contents: write
+  contents: read
 
 on:
   schedule:
@@ -19,6 +19,8 @@ env:
 jobs:
   check-release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     outputs:
       tag: ${{ steps.check.outputs.tag }}
       should_build: ${{ steps.check.outputs.should_build }}
@@ -27,9 +29,14 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE_TAG: ${{ github.event.inputs.force_tag }}
         run: |
-          if [ -n "${{ github.event.inputs.force_tag }}" ]; then
-            TAG="${{ github.event.inputs.force_tag }}"
+          if [ -n "$FORCE_TAG" ]; then
+            if [[ ! "$FORCE_TAG" =~ ^[0-9]{10}$ ]]; then
+              echo "Invalid force_tag format: must be exactly 10 digits (e.g. 2026040300)" >&2
+              exit 1
+            fi
+            TAG="$FORCE_TAG"
             echo "tag=$TAG" >> "$GITHUB_OUTPUT"
             echo "should_build=true" >> "$GITHUB_OUTPUT"
             echo "Forced build for tag: $TAG"
@@ -77,6 +84,8 @@ jobs:
     needs: check-release
     if: needs.check-release.outputs.should_build == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 2400
 
     steps:
