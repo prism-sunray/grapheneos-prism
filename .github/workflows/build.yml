@@ -127,17 +127,24 @@ jobs:
           cd ~/grapheneos
 
           repo init -u https://github.com/GrapheneOS/platform_manifest.git \
-            -b "refs/tags/${TAG}"
+            -b "refs/tags/${TAG}" \
+            --depth=1
 
           # Verify the manifest tag
           mkdir -p ~/.ssh
           curl -sf https://grapheneos.org/allowed_signers > ~/.ssh/grapheneos_allowed_signers
           cd .repo/manifests
           git config gpg.ssh.allowedSignersFile ~/.ssh/grapheneos_allowed_signers
-          git verify-tag "$(git describe)" || echo "Warning: tag verification failed (non-fatal)"
+          DESCRIBED_TAG="$(git describe 2>/dev/null || true)"
+          if [ -n "${DESCRIBED_TAG}" ] && [ "${DESCRIBED_TAG}" != "${TAG}" ]; then
+            git verify-tag "${DESCRIBED_TAG}" || git verify-tag "${TAG}" || echo "Warning: tag verification failed (non-fatal)"
+          else
+            git verify-tag "${TAG}" || echo "Warning: tag verification failed (non-fatal)"
+          fi
           cd ../..
 
-          repo sync -j8
+          repo sync -c --no-tags --no-clone-bundle --force-sync -j$(nproc)
+          df -h
 
       - name: Extract vendor files
         run: |
