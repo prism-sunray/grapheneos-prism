@@ -1,0 +1,30 @@
+name: Verify manifest tag check
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/build.yml'
+      - '.github/workflows/verify-tag-check.yml'
+      - '.github/grapheneos_allowed_signers'
+      - 'tests/test-tag-verification.sh'
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/build.yml'
+      - '.github/workflows/verify-tag-check.yml'
+      - '.github/grapheneos_allowed_signers'
+      - 'tests/test-tag-verification.sh'
+
+permissions:
+  contents: read
+
+jobs:
+  test-tag-verification:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run tag verification regression tests
+        run: bash tests/test-tag-verification.sh
