@@ -123,18 +123,33 @@ jobs:
         env:
           TAG: ${{ needs.check-release.outputs.tag }}
         run: |
+          if [ -z "${TAG:-}" ]; then
+            echo "TAG is empty; refusing to sync unverified manifest" >&2
+            exit 1
+          fi
+
+          ALLOWED_SIGNERS="${GITHUB_WORKSPACE}/.github/grapheneos_allowed_signers"
+          if [ ! -s "${ALLOWED_SIGNERS}" ]; then
+            echo "Pinned allowed_signers file not found or empty: ${ALLOWED_SIGNERS}" >&2
+            exit 1
+          fi
+
           mkdir -p ~/grapheneos
           cd ~/grapheneos
 
           repo init -u https://github.com/GrapheneOS/platform_manifest.git \
             -b "refs/tags/${TAG}"
 
-          # Verify the manifest tag
-          mkdir -p ~/.ssh
-          curl -sf https://grapheneos.org/allowed_signers > ~/.ssh/grapheneos_allowed_signers
+          # Verify the exact manifest tag against pinned GrapheneOS SSH signers
           cd .repo/manifests
-          git config gpg.ssh.allowedSignersFile ~/.ssh/grapheneos_allowed_signers
-          git verify-tag "$(git describe)" || echo "Warning: tag verification failed (non-fatal)"
+          git config gpg.ssh.allowedSignersFile "${ALLOWED_SIGNERS}"
+          TAG_COMMIT="$(git rev-parse --verify "refs/tags/${TAG}^{commit}")"
+          HEAD_COMMIT="$(git rev-parse --verify HEAD)"
+          if [ "${TAG_COMMIT}" != "${HEAD_COMMIT}" ]; then
+            echo "Manifest HEAD (${HEAD_COMMIT}) does not match refs/tags/${TAG} (${TAG_COMMIT})" >&2
+            exit 1
+          fi
+          git verify-tag "refs/tags/${TAG}"
           cd ../..
 
           repo sync -j8
