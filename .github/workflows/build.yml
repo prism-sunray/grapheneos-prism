@@ -230,11 +230,8 @@ jobs:
 
           rm -rf out
 
-          # tegu is 9th gen: needs vendorbootimage vendorkernelbootimage
-          m vendorbootimage vendorkernelbootimage target-files-package -j$(nproc)
-
-          # otatools needed for generating signed release
-          m otatools-package
+          # tegu is 9th gen: build Pixel 9a images and signing tools
+          m vendorbootimage vendorkernelbootimage target-files-package otatools-package -j$(nproc)
 
       - name: Decrypt signing keys
         env:
